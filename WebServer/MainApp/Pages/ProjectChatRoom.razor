@@ -1,0 +1,141 @@
+﻿@page "/projects/{ProjectId:int}/chat/{GroupName}"
+@using System.Security.Claims
+
+@implements IAsyncDisposable
+@inject ChatService _chatService
+@inject ChatMessageService _chatMessageService
+@inject NavigationManager _nav
+@inject ProjectMemberService _projectMemberService
+@inject AuthenticationStateProvider _authenStateProvider
+@inject NavigationManager _nav
+@inject UserService _userService
+
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+<div class="flex flex-col h-full max-h-screen p-4">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-semibold">💬 Project Chat – @GroupName</h2>
+        <Button Color="Color.Danger" Clicked="LeaveRoom">Rời phòng</Button>
+    </div>
+
+    <!-- Chat box -->
+    <div class="flex-1 overflow-y-auto bg-gray-100 rounded-lg p-4 space-y-2">
+        @foreach (var msg in Messages)
+        {
+            <div class="@msg.Css">
+                <span class="text-sm">@msg.senderName: @msg.Content</span>
+            </div>
+        }
+    </div>
+
+    <!-- Input -->
+    <div class="mt-4 flex gap-2">
+        <TextEdit  @onkeydown="HandleKeyDown"  @bind-Text="CurrentMessage" Placeholder="Nhập tin nhắn..." Class="flex-1" />
+        <Button Color="Color.Primary" Clicked="Send">Gửi</Button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int ProjectId { get; set; }
+    [Parameter] public string GroupName { get; set; } = string.Empty;
+
+    private string CurrentMessage = string.Empty;
+    private List<ChatMessageViewModel> Messages = new();
+    private string senderID { set; get; } = string.Empty;
+    private string? senderClaimName { set; get; }
+    private List<UserListDto> users { set; get; } = new();
+    protected override async Task OnParametersSetAsync()
+    {
+        var authState = await _authenStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        senderID = user.FindFirst(ClaimTypes.Sid)?.Value??string.Empty;
+        int userId = Convert.ToInt32(senderID);
+        senderClaimName = user.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
+        var membersInProject = await _projectMemberService.GetProjectMembers(ProjectId);
+        var res = membersInProject?.Any(member => member.UserId == userId);
+        if(res is false)
+        {
+            _nav.NavigateTo("forbidden");
+        }
+        else
+        {
+            users = await _userService.GetAllUsers()?? new();
+            _chatService.SystemMessageHandler += OnSystemMessage;
+            _chatService.UserMessageHandler += OnUserMessage;
+            var reponseMessages = await _chatMessageService.GetChatMessages(Convert.ToInt32(GroupName));
+            if (reponseMessages is not null)
+            {
+                foreach (var message in reponseMessages)
+                {
+                    var messageDto = new ChatMessageViewModel()
+                    {
+                        Content = message.Message ?? "",
+                        Css = "bg-white rounded-lg p-2 shadow max-w-[80%]",
+                        senderName = users.Find(user=>user.Id == userId)?.UserName
+                        
+                    };
+                    Messages.Add(messageDto);
+
+                }
+            }
+            await _chatService.JoinGroup(GroupName);
+        }
+ 
+    }
+
+    private void OnSystemMessage(string msg)
+    {
+        Messages.Add(new ChatMessageViewModel
+        {
+            Content = msg,
+            Css = "text-center text-gray-500 text-xs"
+        });
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnUserMessage(string msg)
+    {
+        Messages.Add(new ChatMessageViewModel
+        {
+            Content = msg,
+            Css = "bg-white rounded-lg p-2 shadow max-w-[80%]",
+            senderName = senderClaimName
+        });
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task Send()
+    {
+        if (string.IsNullOrWhiteSpace(CurrentMessage)) return;
+
+        await _chatService.SendMessage(GroupName,senderID, CurrentMessage);
+        CurrentMessage = string.Empty;
+    }
+   
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+           
+            await Send();
+        }
+    }
+
+
+    private async Task LeaveRoom()
+    {
+        await _chatService.LeaveGroupAsyn(GroupName);
+         _nav.NavigateTo($"/projects/{ProjectId}/detail");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _chatService.SystemMessageHandler -= OnSystemMessage;
+        _chatService.UserMessageHandler -= OnUserMessage;
+        // await _chatService.LeaveGroupAsyn(GroupName);
+    }
+
+   
+}

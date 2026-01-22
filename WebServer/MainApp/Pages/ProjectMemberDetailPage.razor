@@ -1,0 +1,319 @@
+﻿@page "/projects/{ProjectId:int}/members"
+@using Blazorise
+@using Blazorise.DataGrid
+@inject HttpClient Http
+@inject NavigationManager Nav
+@inject ProjectMemberService _projectMemberService
+@inject ProjectService _projectService
+@inject AuthenticationStateProvider _authenStateProvider
+@rendermode InteractiveServer
+@attribute [StreamRendering]
+@attribute [Authorize(Roles ="Leader")]
+@if (isLoading)
+{
+    <LoadingComponent Message="Đang tải dữ liệu chi tiết của ProjectMember.." />
+}
+
+<PageTitle>Project Members</PageTitle>
+
+<div class="p-4 md:p-6 space-y-6">
+
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <Button Size="Size.Small"
+                Color="Color.Light"
+                Clicked="Back"
+                Class="flex items-center gap-1 text-gray-600 hover:text-gray-900">
+            <Icon Name="IconName.ArrowLeft" />Back
+        </Button>
+        <h1 class="text-2xl font-bold">Project Members</h1>
+
+        <Button Color="Color.Primary" Clicked="OpenAddModal">
+            <Icon Name="IconName.PlusCircle" class="mr-2" /> Add Member
+        </Button>
+    </div>
+
+
+    <!-- DataGrid -->
+    <Card Shadow="Shadow.Small" class="overflow-hidden">
+        <CardBody>
+            <DataGrid TItem="ProjectMemberDto"
+                      Data="members"
+                      Responsive
+                      ShowPager
+                      PageSize="10"
+                      Hoverable>
+
+                <DataGridColumns>
+                    <DataGridColumn TItem="ProjectMemberDto" Field="UserName" Caption="User" />
+
+                    <DataGridColumn TItem="ProjectMemberDto" Caption="Role">
+                        <DisplayTemplate>
+                            <span class="px-2 py-1 rounded text-sm bg-gray-100">@context.RoleInProject</span>
+                        </DisplayTemplate>
+                    </DataGridColumn>
+
+                    <DataGridColumn TItem="ProjectMemberDto" Caption="Joined At">
+                        <DisplayTemplate>
+                            @context.JoinedAt?.ToString("dd/MM/yyyy")
+                        </DisplayTemplate>
+                    </DataGridColumn>
+
+                    <DataGridColumn TItem="ProjectMemberDto" Caption="Actions">
+                        <DisplayTemplate>
+                            <div class="flex gap-2">
+                                @* <Button Size="Size.Small" Color="Color.Warning" Clicked="() => OpenEditModal(context)">
+                                    <Icon Name="IconName.Edit" />
+                                </Button> *@
+                                <Button Size="Size.Small" Color="Color.Danger" Clicked="() => Remove(context.UserId)">
+                                    <Icon Name="IconName.Delete" />
+                                </Button>
+                            </div>
+                        </DisplayTemplate>
+                    </DataGridColumn>
+                </DataGridColumns>
+            </DataGrid>
+        </CardBody>
+    </Card>
+</div>
+
+<!-- Add / Edit Modal -->
+<Modal @bind-Visible="showModal" Size="ModalSize.Large">
+    <ModalContent>
+        <ModalHeader>
+            <ModalTitle>@(isEdit ? "Edit Member" : "Add Member")</ModalTitle>
+            <CloseButton />
+        </ModalHeader>
+        <ModalBody>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- User selector -->
+                <Field>
+                    <Label>User</Label>
+                    <Select TValue="int" @bind-SelectedValue="editModel.UserId" Disabled="isEdit">
+                        <SelectItem Value="0">-- Select user --</SelectItem>
+                        @foreach (var u in availableUsers)
+                        {
+                            <SelectItem Value="@u.Id">@u.UserName</SelectItem>
+                        }
+                    </Select>
+                </Field>
+
+                <!-- Role -->
+                <Field>
+                    <Label>Role</Label>
+                    <Select TValue="string" @bind-SelectedValue="editModel.RoleInProject">
+                      
+                        <SelectItem Value=@("Member")>Member</SelectItem>
+                        <SelectItem Value=@("Viewer")>Viewer</SelectItem>
+                    </Select>
+                </Field>
+            </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button Color="Color.Secondary" Clicked="CloseModal">Cancel</Button>
+            <Button Color="Color.Primary" Clicked="Save">Save</Button>
+        </ModalFooter>
+    </ModalContent>
+</Modal>
+
+@code {
+    [Parameter] public int ProjectId { get; set; }
+    private bool isLoading = true;
+    private string? claimId { set; get; }
+    // ViewModel for grid
+    // public class ProjectMemberVm
+    // {
+    //     public int UserId { get; set; }
+    //     public string UserName { get; set; } = null!;
+    //     public string? RoleInProject { get; set; }
+    //     public DateTime? JoinedAt { get; set; }
+    // }
+
+    // DTO from backend
+    // public class AddProjectMemberDto
+    // {
+    //     public int UserId { get; set; }
+    //     public string? RoleInProject { get; set; } = "Member";
+    // }
+
+    public class UserLookupDto
+    {
+        public int Id { get; set; }
+        public string UserName { get; set; } = null!;
+    }
+
+    private List<ProjectMemberDto> members = new();
+    private List<UserListDto> availableUsers = new();
+
+    private bool showModal;
+    private bool isEdit;
+    private AddProjectMemberDto editModel = new();
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var projectDetail = await _projectService.GetProjectDetail(ProjectId);
+
+        var authenState = await _authenStateProvider.GetAuthenticationStateAsync();
+        var user = authenState.User;
+        claimId = user.FindFirst(ClaimTypes.Sid)?.Value;
+        var userId = Convert.ToInt32(claimId);
+        if (userId != projectDetail?.Leader?.Id)
+        {
+            Nav.NavigateTo("forbidden");
+        }
+        await LoadMembers();
+        await LoadAvailableUsers();
+        isLoading = false;
+    }
+
+    async Task LoadMembers()
+    {
+        // members = await Http.GetFromJsonAsync<List<ProjectMemberVm>>($"api/projects/{ProjectId}/members") ?? new();
+        // giả lập delay như call API thật
+        // await Task.Delay(300);
+
+        // members = new List<ProjectMemberVm>
+        // {
+        //     new()
+        //     {
+        //         UserId = 1,
+        //         UserName = "Nguyễn Văn A",
+        //         RoleInProject = "Leader",
+        //         JoinedAt = DateTime.Now.AddDays(-30)
+        //     },
+        //     new()
+        //     {
+        //         UserId = 2,
+        //         UserName = "Trần Thị B",
+        //         RoleInProject = "Member",
+        //         JoinedAt = DateTime.Now.AddDays(-20)
+        //     },
+        //     new()
+        //     {
+        //         UserId = 3,
+        //         UserName = "Lê Văn C",
+        //         RoleInProject = "Viewer",
+        //         JoinedAt = DateTime.Now.AddDays(-10)
+        //     }
+        // };
+        var res = await _projectMemberService.GetProjectMembers(ProjectId);
+        members = res ?? new List<ProjectMemberDto>();
+    }
+
+    async Task LoadAvailableUsers()
+    {
+        // API này trả về danh sách user hợp lệ để add vào project (ví dụ: cùng organization, chưa thuộc project)
+        // availableUsers = await Http.GetFromJsonAsync<List<UserLookupDto>>($"api/projects/{ProjectId}/available-users") ?? new();
+        // await Task.Delay(300);
+
+        // var allUsers = new List<UserLookupDto>
+        // {
+        //     new() { Id = 1, UserName = "Nguyễn Văn A" },
+        //     new() { Id = 2, UserName = "Trần Thị B" },
+        //     new() { Id = 3, UserName = "Lê Văn C" },
+        //     new() { Id = 4, UserName = "Phạm Thị D" },
+        //     new() { Id = 5, UserName = "Hoàng Văn E" }
+        // };
+
+        // loại bỏ user đã là member của project
+        // var existingUserIds = members.Select(m => m.UserId).ToHashSet();
+
+        // availableUsers = allUsers
+        //     .Where(u => !existingUserIds.Contains(u.Id))
+        //     .ToList();
+        var res  = await _projectMemberService.GetAvailableUsers(ProjectId);
+        availableUsers = res ?? new List<UserListDto>();
+    }
+
+    void OpenAddModal()
+    {
+        isEdit = false;
+        editModel = new AddProjectMemberDto();
+        showModal = true;
+    }
+
+    // void OpenEditModal(ProjectMemberDto vm)
+    // {
+    //     isEdit = true;
+    //     editModel = new AddProjectMemberDto
+    //     {
+    //         UserId = vm.UserId,
+    //         RoleInProject = vm.RoleInProject
+    //     };
+    //     showModal = true;
+    // }
+
+    void CloseModal() => showModal = false;
+
+    async Task Save()
+    {
+        // if (editModel.UserId == 0)
+        //     return;
+
+        // if (isEdit)
+        // {
+        //     await Http.PutAsJsonAsync($"api/projects/{ProjectId}/members/{editModel.UserId}", editModel);
+        // }
+        // else
+        // {
+        //     await Http.PostAsJsonAsync($"api/projects/{ProjectId}/members", editModel);
+        // }
+
+        // showModal = false;
+        // await LoadMembers();
+        // await LoadAvailableUsers();
+        await Task.Delay(200);
+
+        if (isEdit)
+        {
+            var member = members.First(m => m.UserId == editModel.UserId);
+            member.RoleInProject = editModel.RoleInProject;
+        }
+        else
+        {
+            var user = availableUsers.First(u => u.Id == editModel.UserId);
+
+            // members.Add(new ProjectMemberDto
+            // {
+            //     UserId = user.Id,
+            //     UserName = user.UserName,
+            //     RoleInProject = editModel.RoleInProject,
+            //     JoinedAt = DateTime.Now
+            // });
+            var memberDto = new AddProjectMemberDto()
+            {
+
+                UserId = user.Id,
+                RoleInProject = editModel.RoleInProject
+            };
+            var res = await _projectMemberService.AddMemberAndNotify(ProjectId, memberDto);
+            if(!res){ return; }
+        }
+
+        showModal = false;
+        await LoadMembers();
+        await LoadAvailableUsers();
+    }
+
+    async Task Remove(int userId)
+    {
+        // await Http.DeleteAsync($"api/projects/{ProjectId}/members/{userId}");
+        // await LoadMembers();
+        // await LoadAvailableUsers();
+        // await Task.Delay(200);
+
+        // var member = members.FirstOrDefault(m => m.UserId == userId);
+        // if (member != null)
+        //     members.Remove(member);
+        var res = await _projectMemberService.RemoveMemberAndNotify(ProjectId, userId);
+        if(!res){ return; }
+        await LoadMembers();
+        await LoadAvailableUsers();
+    }
+
+    void Back()
+    {
+        Nav.NavigateTo($"projects/{ProjectId}/detail");
+    }
+}

@@ -1,0 +1,102 @@
+﻿
+@page "/projects"
+@inject ProjectService ProjectService
+@inject NavigationManager Nav
+@attribute [StreamRendering]
+@rendermode InteractiveServer
+<MessageProvider />
+<PageTitle>Project Management Page</PageTitle>
+<h3 class="text-xl font-semibold mb-4">📁 Projects</h3>
+
+
+<div class="flex flex-wrap justify-between gap-3 mb-4">
+    <TextEdit @bind-Text="searchTerm"
+              Placeholder="🔍 Tìm project..."
+              Class="w-full md:w-1/2" />
+
+    <AuthorizeView Roles="Admin">
+        <Button Color="Color.Primary" Clicked="CreateProject">
+            ➕ Create Project
+        </Button>
+    </AuthorizeView>
+ 
+</div>
+@if (isLoading)
+{
+    <LoadingComponent Message="Đang tải danh sách Project..." />
+}
+else if (!FilteredProjects.Any())
+{
+    <Alert Color="Color.Info">Chưa có Project nào</Alert>
+}
+else
+{
+    <div class="overflow-x-auto rounded-lg border">
+        <Table ResponsiveMode="TableResponsiveMode.Mobile" Hoverable Striped Responsive="false" Class="min-w-full">
+            <TableHeader>
+                <TableRow class="bg-gray-100">
+                    <TableHeaderCell>#</TableHeaderCell>
+                    <TableHeaderCell>Name</TableHeaderCell>
+                    <TableHeaderCell>Leader</TableHeaderCell>
+                    <TableHeaderCell class="hidden md:table-cell">Members</TableHeaderCell>
+                    <TableHeaderCell class="hidden md:table-cell">Status</TableHeaderCell>
+                    <TableHeaderCell class="hidden lg:table-cell">Endate</TableHeaderCell>
+                    <TableHeaderCell class="hidden md:block text-right">Actions</TableHeaderCell>
+                </TableRow>
+            </TableHeader>
+
+            <TableBody>
+                @foreach (var p in FilteredProjects)
+                {
+                    <TableRow  Class="hover:bg-gray-50">
+                        <TableRowHeader MobileModeCaption="#"></TableRowHeader>
+                        <TableRowCell MobileModeCaption="Name">@p.Name</TableRowCell>
+                        <TableRowCell MobileModeCaption="Leader">@p.LeaderName</TableRowCell>
+                        <TableRowCell MobileModeCaption="Members" Class="hidden md:table-cell">@p.MemberCount</TableRowCell>
+                        <TableRowCell MobileModeCaption="Status" Class="hidden md:table-cell">@p.Status</TableRowCell>
+                        <TableRowCell MobileModeCaption="Endate" class="hidden lg:table-cell">@p.EndDate</TableRowCell>
+                        <TableRowCell  class="text-right">
+                            <div class="flex gap-2 justify-end">
+                                <Button Size="Size.Small" Color="Color.Info" Clicked="() => View(p.Id)"><Icon Name="IconName.InfoCircle" /></Button>
+                                <AuthorizeView Roles="Admin">
+                                    <Button Size="Size.Small" Color="Color.Warning" Clicked="() => Edit(p.Id)"><Icon Name="IconName.Edit" /></Button>
+                                    <Button Size="Size.Small" Color="Color.Danger" Clicked="() => Delete(p.Id)"><Icon Name="IconName.Delete" /></Button>
+                                </AuthorizeView>
+                               
+                            </div>
+                        </TableRowCell>
+                    </TableRow>
+                }
+            </TableBody>
+        </Table>
+    </div>
+}
+
+@code {
+    [Inject] IMessageService? MessageService { get; set; }
+    private bool isLoading = true;
+    private string searchTerm = string.Empty;
+
+    private List<ProjectListDTO> projects = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var res  = await ProjectService.GetAllProductAsync();
+        projects = res ?? new List<ProjectListDTO>();
+        isLoading = false;
+    }
+
+    private IEnumerable<ProjectListDTO> FilteredProjects =>
+        projects.Where(p => string.IsNullOrWhiteSpace(searchTerm)
+            || p.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+    void View(int id) => Nav.NavigateTo($"/projects/{id}/detail");
+    void Edit(int id) => Nav.NavigateTo($"/projects/update/{id}");
+    void Delete(int id) => Nav.NavigateTo($"/projects/delete/{id}");
+
+    void CreateProject() => Nav.NavigateTo("/projects/create");
+
+
+    
+}
+

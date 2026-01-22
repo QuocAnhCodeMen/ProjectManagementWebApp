@@ -1,0 +1,28 @@
+﻿<Card>
+    <CardBody>
+        <CardTitle Size="3">
+            @projectListDTO.Name
+        </CardTitle>
+        <CardText>
+           
+        </CardText>
+        <Button Class="inline-flex items-center justify-center gap-2
+    px-4 py-2
+    text-sm font-semibold
+    text-white bg-blue-600
+    rounded-lg
+    shadow
+    hover:bg-blue-700
+    active:scale-95
+    focus:outline-none focus:ring-2 focus:ring-blue-400
+    transition duration-200
+    disabled:opacity-50 disabled:cursor-not-allowed" Margin="Margin.Is2.FromTop">
+            Chi tiết <Icon Name="IconName.ArrowRight" />
+        </Button>
+    </CardBody>
+</Card>
+
+@code {
+    [Parameter]
+    public ProjectListDTO projectListDTO { get; set; } = new();
+}

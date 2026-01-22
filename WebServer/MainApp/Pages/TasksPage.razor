@@ -1,0 +1,226 @@
+﻿@page "/projects/{ProjectId:int}/tasks"
+@inject TaskService TaskService
+@inject ProjectService _projectService
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+@inject AuthenticationStateProvider _authenStateProvider
+@attribute [Authorize(Roles ="Leader")]
+<PageTitle>Project Tasks</PageTitle>
+
+<div class="p-4 md:p-6">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">Danh sách Task</h1>
+        <Button Color="Color.Primary" Class="w-full md:w-auto" Clicked="ShowCreateModal">
+            + Thêm Task
+        </Button>
+    </div>
+
+    <!-- Task Table (Desktop) -->
+    <div class="hidden md:block">
+        <Table Striped Hoverable Responsive Class="bg-white rounded-xl shadow">
+            <TableHeader>
+                <TableRow>
+                    <TableHeaderCell>Tiêu đề</TableHeaderCell>
+                    <TableHeaderCell>Trạng thái</TableHeaderCell>
+                    <TableHeaderCell>Ưu tiên</TableHeaderCell>
+                    <TableHeaderCell>Hạn</TableHeaderCell>
+                    <TableHeaderCell class="text-right">Hành động</TableHeaderCell>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                @if (Tasks is null)
+                {
+                    <TableRow>
+                        <TableRowCell ColSpan="5">Đang tải...</TableRowCell>
+                    </TableRow>
+                }
+                else if (!Tasks.Any())
+                {
+                    <TableRow>
+                        <TableRowCell ColSpan="5">Chưa có task nào</TableRowCell>
+                    </TableRow>
+                }
+                else
+                {
+                    @foreach (var task in Tasks)
+                    {
+                        <TableRow>
+                            <TableRowCell>@task.Title</TableRowCell>
+                            <TableRowCell>@task.Status</TableRowCell>
+                            <TableRowCell>@task.Priority</TableRowCell>
+                            <TableRowCell>@task.DueDate?.ToString("dd/MM/yyyy")</TableRowCell>
+                            <TableRowCell class="text-right">
+                                <Button Size="Size.Small" Color="Color.Warning" Class="mr-2"
+                                        Clicked="() => EditTask(task)">
+                                    Sửa
+                                </Button>
+                                <Button Size="Size.Small" Color="Color.Danger"
+                                        Clicked="() => DeleteTask(task.Id)">
+                                    Xóa
+                                </Button>
+                            </TableRowCell>
+                        </TableRow>
+                    }
+                }
+            </TableBody>
+        </Table>
+    </div>
+
+    <!-- Task Cards (Mobile) -->
+    <div class="md:hidden space-y-3">
+        @if (Tasks is null)
+        {
+            <div>Đang tải...</div>
+        }
+        else if (!Tasks.Any())
+        {
+            <div>Chưa có task nào</div>
+        }
+        else
+        {
+            @foreach (var task in Tasks)
+            {
+                <Card Class="rounded-xl shadow">
+                    <CardBody>
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h3 class="font-semibold text-lg">@task.Title</h3>
+                                <p class="text-sm text-gray-500">@task.Status • @task.Priority</p>
+                                <p class="text-sm">Hạn: @task.DueDate?.ToString("dd/MM/yyyy")</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 mt-3">
+                            <Button Size="Size.Small" Color="Color.Warning" Class="flex-1"
+                                    Clicked="() => EditTask(task)">Sửa</Button>
+                            <Button Size="Size.Small" Color="Color.Danger" Class="flex-1"
+                                    Clicked="() => DeleteTask(task.Id)">Xóa</Button>
+                        </div>
+                    </CardBody>
+                </Card>
+            }
+        }
+    </div>
+</div>
+
+<!-- Create / Edit Modal -->
+<Modal @bind-Visible="IsModalOpen">
+    <ModalContent>
+        <ModalHeader>
+            <ModalTitle>@(IsEdit ? "Cập nhật Task" : "Tạo Task mới")</ModalTitle>
+            <CloseButton Clicked="() => IsModalOpen = false" />
+        </ModalHeader>
+        <ModalBody>
+            <div class="space-y-3">
+                <TextEdit @bind-Text="Form.Title" Placeholder="Tiêu đề" />
+                <MemoEdit @bind-Text="Form.Description" Placeholder="Mô tả" />
+                <Select @bind-SelectedValue="Form.Priority">
+                    <SelectItem Value=@("Normal")>Normal</SelectItem>
+                    <SelectItem Value=@("High")>High</SelectItem>
+                    <SelectItem Value=@("Low")>Low</SelectItem>
+                </Select>
+                <DateEdit @bind-Date="Form.StartDate" Placeholder="Ngày bắt đầu" />
+                <DateEdit @bind-Date="Form.DueDate" Placeholder="Hạn hoàn thành" />
+            </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button Color="Color.Secondary" Clicked="() => IsModalOpen = false">Hủy</Button>
+            <Button Color="Color.Primary" Clicked="SaveTask">Lưu</Button>
+        </ModalFooter>
+    </ModalContent>
+</Modal>
+
+@code {
+    [Parameter] public int ProjectId { get; set; }
+
+    List<TaskListDto>? Tasks;
+
+    bool IsModalOpen;
+    bool IsEdit;
+    int EditingTaskId;
+
+    TaskCreateDto Form = new();
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var project = await _projectService.GetProjectDetail(ProjectId);
+        var authState = await _authenStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        var claimId = user.FindFirst(ClaimTypes.Sid)?.Value;
+        var userId = Convert.ToInt32(claimId);
+        if(project?.Leader?.Id != userId)
+        {
+            Nav.NavigateTo("/forbidden");
+        }
+        else
+        {
+            await LoadTasks();
+        }
+
+
+
+        
+    }
+
+    async Task LoadTasks()
+    {
+        Tasks = await TaskService.GetAllTaskInProject(ProjectId);
+    }
+
+    void ShowCreateModal()
+    {
+        IsEdit = false;
+        Form = new TaskCreateDto();
+        IsModalOpen = true;
+    }
+
+    void EditTask(TaskListDto task)
+    {
+        IsEdit = true;
+        EditingTaskId = task.Id;
+        Form = new TaskCreateDto
+        {
+            Title = task.Title ?? string.Empty,
+            Priority = task.Priority ?? "Normal",
+            DueDate = task.DueDate
+        };
+        IsModalOpen = true;
+    }
+
+    async Task SaveTask()
+    {
+        bool ok;
+        if (IsEdit)
+        {
+            var update = new TaskUpdateDto
+            {
+                Title = Form.Title,
+                Description = Form.Description,
+                Priority = Form.Priority,
+                StartDate = Form.StartDate,
+                DueDate = Form.DueDate
+            };
+            ok = await TaskService.UpdateTaskToProject(EditingTaskId, update);
+        }
+        else
+        {
+            ok = await TaskService.AddTaskToProject(ProjectId, Form);
+        }
+
+        if (ok)
+        {
+            IsModalOpen = false;
+            await LoadTasks();
+        }
+    }
+
+    async Task DeleteTask(int taskId)
+    {
+        var ok = await TaskService.RemoveTaskToProject(ProjectId, taskId);
+        if (ok)
+        {
+            await LoadTasks();
+        }
+    }
+}

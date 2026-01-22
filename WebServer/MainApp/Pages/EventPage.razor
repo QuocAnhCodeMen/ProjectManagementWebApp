@@ -1,0 +1,141 @@
+﻿@page "/events"
+@using System.Threading.Tasks
+@rendermode InteractiveServer
+@inject EventService _eventService
+@inject EventMapper _eventMapper
+@inject AuthenticationStateProvider _authStateProvider
+@inject IMessageService _messageService
+@attribute [StreamRendering]
+@attribute [Authorize]
+<MessageProvider />
+@if (isLoading)
+{
+    <LoadingComponent Message="Tải dữ liệu Event" />
+}
+
+<Scheduler TItem="SchedulerEventViewModel" 
+           Data="@schedulerEvents"
+           @bind-SelectedView="@selectedView"
+           @bind-Date="@selectedDate"
+           Editable
+           ItemInserting="OnItemInserting"
+           ItemUpdating="OnItemUpdating"
+           ItemRemoving="OnItemRemoving"
+           ItemClicked="OnItemClicked">
+    <SchedulerToolbar />
+    <SchedulerViews>
+        <SchedulerWeekView StartTime="@startTime" EndTime="@endTime" WorkDayStart="@workDayStart" WorkDayEnd="@workDayEnd" />
+    </SchedulerViews>
+</Scheduler>
+@code {
+    private DateOnly selectedDate = DateOnly.FromDateTime(DateTime.Today);
+    private SchedulerView selectedView = SchedulerView.Week;
+    private static DateTime today10AM = DateTime.Today.AddHours(10);
+    private TimeOnly startTime = new TimeOnly(7, 0);
+    private TimeOnly endTime = new TimeOnly(17, 0);
+    private TimeOnly workDayStart = new TimeOnly(8, 0);
+    private TimeOnly workDayEnd = new TimeOnly(16, 0);
+    private List<SchedulerEventViewModel> schedulerEvents = new();
+    private bool isLoading { set; get; }
+
+    private int userId{ set; get; }
+    private string userClaimId { set; get; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        var res = await _eventService.GetAllEventAsync();
+        var authState = await _authStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        var idClaim = user.FindFirst(ClaimTypes.Sid);
+        userClaimId = idClaim?.Value ?? string.Empty ;
+        userId = Convert.ToInt32(userClaimId);
+
+        if(res is not null)
+        {
+            await LoadEventDataAsync();
+        }
+        isLoading = false;
+    }
+    async Task LoadEventDataAsync()
+    {
+        var res = await _eventService.GetAllEventAsync();
+
+        if (res is not null)
+        {
+            // Console.WriteLine("Name: " + res[0].Title);
+            // Console.WriteLine("Start Time: " + res[0].StartTime);
+            // Console.WriteLine("End Time: " + res[0].EndTime);
+            schedulerEvents = _eventMapper.MapToSchedulerEvents(res);
+            selectedDate = DateOnly.FromDateTime(schedulerEvents[0].Start);
+
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    async Task OnItemInserting(SchedulerCancellableItemChange<SchedulerEventViewModel> e)
+    {
+        var newItem = e.NewItem;
+
+        Console.WriteLine("TempId: " + newItem.Id);
+        var createDto = _eventMapper.ToCreateDto(
+            newItem,
+            createdBy: userId
+
+        );
+        var res = await _eventService.CreateEventAndNotifyAllUsersAsync(createDto,"Event",newItem.Title);
+        if(res is true)
+        {
+            await _messageService.Success("CreateEvent Success!!!");
+            await LoadEventDataAsync();
+        }
+        else
+        {
+            await _messageService.Error("CreateEvent Fail!!");
+            e.Cancel = true;
+        }
+
+    }
+    async Task OnItemUpdating(SchedulerCancellableItemChange<SchedulerEventViewModel> e)
+    {
+        var oldItem = e.OldItem;
+        var newItem = e.NewItem;
+        if (oldItem is null){ return; }
+        Console.WriteLine($"Updating EventId: {oldItem.BackendEventId}");
+        var updateDto = _eventMapper.ToUpdateDto(
+               newItem,
+               updatedBy: userId
+        );
+        var res = await _eventService.UpdateEventAsync(
+            oldItem.BackendEventId,
+            updateDto
+        );
+        if (res)
+        {
+            await _messageService.Success("Update Succcess!!!");
+            await LoadEventDataAsync();
+        }
+        else
+        {
+            await _messageService.Error("Update Fail!!! ");
+            e.Cancel = true;
+        }
+
+    }
+    async Task OnItemRemoving(SchedulerCancellableItemChange<SchedulerEventViewModel> e)
+    {
+        
+        var res = await _eventService.DeleteEventAsync(e.NewItem.BackendEventId);
+        if (res)
+        {
+            await _messageService.Success("Delete Event Success!!!");
+            await LoadEventDataAsync();
+        }
+        else
+        {
+            await _messageService.Error("Delete Event Faild!!!");
+            e.Cancel = true;
+        }
+
+    }
+}

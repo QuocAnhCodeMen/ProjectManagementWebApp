@@ -1,0 +1,195 @@
+﻿@page "/projects/update/{Id:int}"
+@inject ProjectService _projectService
+@inject UserService _userService
+@inject UserMapper _userMapper
+@inject NavigationManager Nav
+@inject IMessageService MessageService
+
+@rendermode InteractiveServer
+<MessageProvider />
+<div class="max-w-4xl mx-auto p-6">
+    <div class="flex items-center justify-between mb-8">
+        <h3 class="text-2xl font-bold text-gray-800 m-0">Edit Project: @updateModel.Name</h3>
+        <Badge Color="Color.Info" Pill>ID: #@Id</Badge>
+    </div>
+
+    <Card Shadow="Shadow.Default" Class="border-0 rounded-xl">
+        <CardBody Class="p-8">
+            <Validations @ref="validations"
+                         Model="updateModel"
+                         HandlerType="ValidationHandlerType.DataAnnotation">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
+
+                    @* Tên Project - Full Width *@
+                    <div class="md:col-span-2">
+                        <Field>
+                            <FieldLabel Class="font-medium text-gray-600">Project Name</FieldLabel>
+                            <TextEdit @bind-Text="updateModel.Name" Placeholder="Enter project name..." />
+                            <ValidationError Class="text-sm" />
+                        </Field>
+                    </div>
+
+                    @* Description - Full Width *@
+                    <div class="md:col-span-2">
+                        <Field>
+                            <FieldLabel Class="font-medium text-gray-600">Description</FieldLabel>
+                            <MemoEdit @bind-Text="updateModel.Description" Rows="3" Placeholder="Briefly describe the project..." />
+                        </Field>
+                    </div>
+
+                    @* Status - Responsive *@
+                    <div>
+                        <Field>
+                            <FieldLabel Class="font-medium text-gray-600">Status</FieldLabel>
+                            <Select TValue="string" @bind-SelectedValue="@updateModel.Status">
+                                <SelectItem Value="@("Planning")">Planning</SelectItem>
+                                <SelectItem Value="@("Active")">Active</SelectItem>
+                                <SelectItem Value="@("Completed")">Completed</SelectItem>
+                                <SelectItem Value="@("OnHold")">On Hold</SelectItem>
+                            </Select>
+                        </Field>
+                    </div>
+
+                    @* Leader - Responsive *@
+                    <div>
+                        <Field>
+                            <FieldLabel Class="font-medium text-gray-600">Project Leader</FieldLabel>
+                            <Select TValue="int?" @bind-SelectedValue="updateModel.LeaderId">
+                                <SelectItem Value="@((int?)null)">-- Select Leader --</SelectItem>
+                                @foreach (var leader in leaders)
+                                {
+                                    <SelectItem Value="@leader.Id">@leader.Name</SelectItem>
+                                }
+                            </Select>
+                        </Field>
+                    </div>
+
+                    @* Dates - Side by side on Desktop *@
+                    <div>
+                        <Field>
+                            <FieldLabel Class="font-medium text-gray-600">Start Date</FieldLabel>
+                            <DateEdit TValue="DateOnly ?" @bind-Date="updateModel.StartDate" />
+                        </Field>
+                    </div>
+
+                    <div>
+                        <Field>
+                            <FieldLabel Class="font-medium text-gray-600">End Date</FieldLabel>
+                            <DateEdit TValue="DateOnly ?" @bind-Date="updateModel.EndDate" />
+                        </Field>
+                    </div>
+                </div>
+
+                @* Action Buttons *@
+                <div class="flex flex-col sm:flex-row justify-end gap-3 mt-10 pt-6 border-t border-gray-100">
+                    <Button Color="Color.Secondary"
+                            Outline
+                            Clicked="Cancel"
+                            Class="px-6 py-2 rounded-lg hover:bg-gray-50 transition-all">
+                        Back
+                    </Button>
+                    <Button Color="Color.Primary"
+                            Clicked="HandleUpdate"
+                            Class="px-8 py-2 rounded-lg shadow-md hover:shadow-lg transition-all">
+                        Save Changes
+                    </Button>
+                </div>
+
+            </Validations>
+        </CardBody>
+    </Card>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private ProjectUpdateDto updateModel = new();
+    private Validations? validations;
+
+
+
+    // Mock data cho Leader (Thực tế nên lấy từ service)
+    private List<LeaderViewModel> leaders = new()
+    {
+        new(){Id=1, Name="Alice Johnson" },
+        new(){Id=2, Name ="Bob Smith" },
+        new(){Id=3, Name= "Charlie Brown" }
+    };
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Giả lập lấy dữ liệu cũ từ DB để đổ vào Form
+        // var project = await ProjectService.GetByIdAsync(Id);
+        // Map dữ liệu sang updateModel ở đây
+
+        // Mock dữ liệu để hiển thị
+
+
+        // updateModel = new ProjectUpdateDto
+        // {
+        //     Name = "Hệ thống quản lý kho v2",
+        //     Description = "Cập nhật tính năng quét mã QR",
+        //     Status = "Active",
+        //     StartDate = new DateOnly(2024, 05, 01),
+        //     LeaderId = 1
+        // };
+
+        await LoadProjectDetailDataAsync();
+        await LoadLeadersAsync();
+    }
+    async Task LoadProjectDetailDataAsync()
+    {
+        var res = await _projectService.GetProjectDetail(Id);
+        if (res is not null)
+        {
+            updateModel = new ProjectUpdateDto()
+            {
+                Name = res.Name,
+                Description = res.Description,
+                Status = res.Status,
+                StartDate = res.StartDate,
+                EndDate = res.EndDate,
+                LeaderId = res.Leader?.Id
+            };
+        }
+    }
+    async Task LoadLeadersAsync()
+    {
+        var res = await _userService.GetLeadersAsync();
+        if(res is not null)
+        {
+            leaders = _userMapper.ToListLeaderViewModel(res);
+        }
+    }
+
+    private async Task HandleUpdate()
+    {
+        if (validations != null && await validations.ValidateAll())
+        {
+            try
+            {
+                // Gọi API cập nhật
+                var res = await _projectService.UpdateProject(Id, updateModel);
+                if (res == "Success")
+                {
+                   
+                    await MessageService.Success("🎉 Project updated successfully!");
+
+                    // Đợi 1 chút để user thấy thông báo rồi chuyển trang
+                    await Task.Delay(1500);
+                    Nav.NavigateTo("/projects");
+                }
+
+               
+            }
+            catch (Exception ex)
+            {
+                await MessageService.Error("Error updating project: " + ex.Message);
+            }
+        }
+    }
+
+    void Cancel() => Nav.NavigateTo("/projects");
+}

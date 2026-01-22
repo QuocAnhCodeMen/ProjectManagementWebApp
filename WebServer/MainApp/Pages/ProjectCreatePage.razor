@@ -1,0 +1,133 @@
+﻿
+
+@page "/projects/create"
+@inject ProjectService ProjectService
+@inject NavigationManager Nav
+@inject IMessageService MessageService
+@inject UserService _userService
+@inject UserMapper _userMapper
+@rendermode InteractiveServer
+<MessageProvider />
+<h3 class="text-xl font-semibold mb-6">➕ Create New Project</h3>
+
+<Validations @ref="validations"
+             Model="createModel"
+             HandlerType="ValidationHandlerType.DataAnnotation">
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <div class="md:col-span-2">
+            <Field>
+                <Label>Project Name</Label>
+                <TextEdit @bind-Text="createModel.Name" />
+                <ValidationError />
+            </Field>
+        </div>
+
+        <div class="md:col-span-2">
+            <Field>
+                <Label>Description</Label>
+                <MemoEdit @bind-Text="createModel.Description" />
+            </Field>
+        </div>
+
+        <div>
+            <Field>
+                <Label>Status</Label>
+                <Select TValue="string" @bind-SelectedValue="@createModel.Status">
+                    <SelectItem Value=@("Planning")>Planning</SelectItem>
+                    <SelectItem Value=@("Active")>Active</SelectItem>
+                    <SelectItem Value=@("Completed")>Completed</SelectItem>
+                </Select>
+            </Field>
+        </div>
+
+        <div>
+            <Field>
+                <Label>Leader</Label>
+                <Select TValue="int?" @bind-SelectedValue="createModel.LeaderId">
+                    <SelectItem Value="@((int?)null)">-- Select leader --</SelectItem>
+                    @foreach (var leader in leaders)
+                    {
+                        <SelectItem Value="@leader.Id">@leader.Name</SelectItem>
+                    }
+                </Select>
+            </Field>
+        </div>
+
+        <div>
+            <Field>
+                <Label>Start Date</Label>
+                <DateEdit TValue="DateOnly ?" @bind-Date="createModel.StartDate" />
+            </Field>
+        </div>
+
+        <div>
+            <Field>
+                <Label>End Date</Label>
+                <DateEdit TValue="DateOnly ?" @bind-Date="createModel.EndDate" />
+            </Field>
+        </div>
+
+    </div>
+
+    <div class="flex justify-end gap-3 mt-8">
+        <Button Color="Color.Secondary" Clicked="Cancel">Back</Button>
+        <Button Color="Color.Primary"  Clicked="Submit">Create</Button>
+    </div>
+
+</Validations>
+
+
+@code {
+    private ProjectCreateDto createModel = new();
+    private Validations? validations;
+    private List<LeaderViewModel> leaders = new()
+    {
+        new(){Id=1,Name="Alice"},
+        new(){Id=2,Name="Bob"}
+    };
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        var res = await _userService.GetLeadersAsync();
+        if(res is not null)
+        {
+            leaders = _userMapper.ToListLeaderViewModel(res);
+        }
+
+    }
+
+   
+
+    private async Task Submit()
+    {
+        if (await validations!.ValidateAll())
+        {
+            try
+            {
+                var res = await ProjectService.CreateProject(createModel);
+                if (res == "Success")
+                {
+                    await MessageService.Success("🎉 Tạo project thành công!");
+                    await Task.Delay(1500);
+                    Nav.NavigateTo("/projects");
+                }
+            }
+            catch(Exception ex)
+            {
+                await MessageService.Error("Error create project: " + ex.Message);
+                
+            }
+            
+
+        }
+    }
+
+    void Cancel() => Nav.NavigateTo("/projects");
+}
+
+
+
+

@@ -1,0 +1,258 @@
+﻿@page "/projects/{Id:int}/detail"
+@inject NavigationManager Nav
+@attribute [StreamRendering]
+@inject ProjectService _projectService
+@inject TaskService _taskService
+@inject ProjectMemberService _projectMemberService
+
+@rendermode InteractiveServer
+
+<div class="max-w-6xl mx-auto p-4 md:p-6">
+    @if (isLoading )
+    {
+        <LoadingComponent Message="Đang tải dữ liệu chi tiết của Project..." />
+    }
+    else
+    {
+
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-8">
+                <!-- Project Name -->
+                <h1 class="
+                text-2xl
+                sm:text-3xl
+                lg:text-4xl
+                font-bold
+                text-gray-900
+                tracking-tight
+                break-words
+            ">
+                    @project?.Name
+                </h1>
+
+                <!-- Divider -->
+                <div class="mt-3 h-1 w-16 bg-indigo-500 rounded"></div>
+
+                <!-- Description -->
+                <p class="
+                mt-5
+                text-gray-600
+                text-base
+                sm:text-lg
+                leading-relaxed
+                whitespace-pre-line
+                break-words
+            ">
+                    @project?.Description
+                </p>
+            </div>
+        </div>
+
+        @* Layout 2 cột chính: Mô tả/Thành viên/ChatRooms (trái) & Tasks (phải) *@
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+             @* Cột trái: Thông tin chính *@
+            <div class="lg:col-span-1 space-y-6">
+
+                @* Resources - Tương ứng với nút Download/Upload trong bản vẽ *@
+                <Card @onclick="MoveToProjectResource" Class="group
+        transition-all duration-300 ease-out
+        hover:-translate-y-1
+        hover:shadow-xl
+        hover:bg-gray-50"
+                      Shadow="Shadow.Default">
+
+                    <!-- Header -->
+                    <CardHeader class="font-semibold
+           
+            transition-colors
+            group-hover:text-gray-700">
+
+                       
+                        <span class="transition-colors
+                group-hover:text-gray-700"><span class="text-white">Resource</span>Tài nguyên</span>
+                    </CardHeader>
+
+                    <!-- Body -->
+                    <CardBody class="flex flex-col gap-4 p-4">
+
+                      
+
+                        <!-- Divider -->
+                        <div class="h-px bg-gray-200 dark:bg-gray-700"></div>
+
+                        @* <!-- Upload -->
+                        <div class="space-y-2">
+                            <p class="text-sm text-gray-500 dark:text-gray-400">
+                                Upload tài nguyên mới
+                            </p>
+
+                            <ResourceUpload ProjectId=@Id UploadedBy="2" />
+                        </div> *@
+
+                    </CardBody>
+                </Card>
+
+
+                @* Project Members*@
+                <Card @onclick="MoveToProjectMemberDetail" Class="group
+                        bg-black
+                        transition-all
+                        duration-300
+                        ease-out
+                        hover:-translate-y-1
+                        hover:shadow-xl
+                            hover:bg-gray-50" Shadow="Shadow.Default">
+                    <CardHeader class="font-semibold
+               
+                transition
+                    group-hover:text-gray-700"><span class="text-white">Members</span>Thành viên </CardHeader>
+                    <CardBody>
+                        <div class="flex flex-wrap gap-2 mb-6">
+                            @foreach (var member in projectMembers?? new List<ProjectMemberDto>())
+                            {
+                                if (member.RoleInProject == "Leader!")
+                                {
+                                    <Badge Color="Color.Warning" Class="p-2 border font-semibold">
+                                        <Icon Name="IconName.Star" Class="mr-1" />
+                                        @member (Leader)
+                                    </Badge>
+                                }
+                                <Badge Color="Color.Dark" Class="p-2 border">@member.UserName</Badge>
+                            }
+             
+                        </div>
+                    </CardBody>
+                </Card>
+                @* ChatRoom*@
+                <Card @onclick=@(()=>MoveToProjectChatRoom(project?.Id.ToString()??string.Empty)) Class="group
+            transition-all
+            duration-300
+            ease-out
+            hover:-translate-y-1
+            hover:shadow-xl
+            hover:bg-gray-50" Shadow="Shadow.Default">
+                    <CardHeader class="font-semibold
+               
+                transition
+                    group-hover:text-gray-700"><span class="text-white">ChatRoom</span>Phòng chat </CardHeader>
+                    <CardBody>
+                        @* <ListGroup>
+                            @foreach (var room in project.ChatRooms)
+                            {
+                                <ListGroupItem Class="
+                                                cursor-pointer
+                                                transition
+                                                duration-150
+                                                hover:bg-gray-100
+                                                hover:text-black
+                                                active:bg-gray-200
+                                            " Clicked="() => NavigateToChatRoom(room.Id)">
+                                    <div class="flex justify-between items-center">
+                                        <span><Icon Name="IconName.Comment" Class="mr-2" /> @room.Name</span>
+                                        <Icon Name="IconName.ChevronRight" />
+
+                                        
+                                    </div>
+                                </ListGroupItem>
+                            }
+                        </ListGroup> *@
+
+
+                    </CardBody>
+                </Card>
+            </div>
+
+            @* Cột phải: Tasks (Chiếm 2/3 màn hình desktop) *@
+            <div class="lg:col-span-2">
+                <Card @onclick="() => MoveToTasksPage(Convert.ToInt32(project?.Id.ToString()))" Class="group
+            transition-all
+            duration-300
+            ease-out
+            hover:-translate-y-1
+            hover:shadow-xl
+            hover:bg-gray-50" Shadow="Shadow.Default">
+                    <CardHeader class="font-semibold
+               
+                transition
+                group-hover:text-gray-700"><span class="text-white">Tasks</span>Công việc</CardHeader>
+                    <CardBody>
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">Status</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tên công việc</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                @foreach (var task in projectTasks ?? new List<TaskListDto>())
+                                {
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            @task.Status
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap @(task.Status=="Completed" ? "line-through text-gray-500" : "")">
+                                            @task.Title
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </CardBody>
+                </Card>
+            </div>
+         </div>
+            
+           
+    }
+</div>
+  
+@code {
+    [Parameter] 
+    public int Id { get; set; }
+    private ProjectDetailDto? project;
+    private List<TaskListDto>? projectTasks;
+    private List<ProjectMemberDto>? projectMembers;
+    private bool isLoading = true;
+    protected override async Task OnParametersSetAsync()
+    {
+        project = await _projectService.GetProjectDetail(Id);
+        projectTasks = await _taskService.GetAllTaskInProject(Id);
+        projectMembers = await _projectMemberService.GetProjectMembers(Id);
+
+        isLoading = false;
+    }
+
+
+    private void NavigateToChatRoom(int roomId)
+    {
+        // Điều hướng tới trang CRUD của phòng chat đó
+        Nav.NavigateTo($"/chatrooms/{roomId}/manage");
+    }
+
+    private void NavigateToResources()
+    {
+        // Điều hướng tới ProjectResources chứa các file
+        Nav.NavigateTo($"/projects/{Id}/resources");
+    }
+
+
+    private void MoveToProjectMemberDetail()
+    {
+        Nav.NavigateTo($"projects/{Id}/members");
+    }
+
+    private void MoveToProjectResource()
+    {
+        Nav.NavigateTo($"projects/{Id}/resources");
+    }
+
+    private void MoveToProjectChatRoom(string roomId)
+    {
+        Nav.NavigateTo($"projects/{Id}/chat/{roomId}");
+    }
+    private void MoveToTasksPage(int projectId)
+    {
+        Nav.NavigateTo($"projects/{projectId}/tasks");
+    }
+
+}

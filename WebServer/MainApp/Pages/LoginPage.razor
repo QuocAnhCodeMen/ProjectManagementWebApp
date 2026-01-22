@@ -1,0 +1,135 @@
+﻿@page "/login"
+@using System.Net.Http.Json
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject NavigationManager Nav
+@inject AuthService _authService
+@* @rendermode InteractiveServer *@
+
+@* <section class="min-h-screen flex items-center justify-center bg-gray-900">
+    <Card class="w-full max-w-md bg-gray-800 rounded-2xl shadow-xl p-6">
+        <CardHeader class="text-center mb-4">
+            <h1 class="text-2xl font-bold text-white">Đăng nhập</h1>
+            <p class="text-gray-400 text-sm">Vui lòng nhập thông tin tài khoản</p>
+        </CardHeader>
+
+        <CardBody>
+            <Validations @ref="validations">
+                <Field>
+                    <Label class="text-gray-300">Username</Label>
+                    <TextEdit @bind-Text="model.Username"
+                              Placeholder="Nhập username"
+                              Class="w-full" />
+                    <ValidationError>User not Empty</ValidationError>
+                </Field>
+
+                <Field class="mt-4">
+                    <Label class="text-gray-300">Password</Label>
+                    <TextEdit @bind-Text="model.Password"
+                              Type="TextInputType.Password"
+                              Placeholder="Nhập mật khẩu"
+                              Class="w-full" />
+                    <ValidationError>Password not Empty</ValidationError>
+                </Field>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class=@cssMessage>
+                        @errorMessage
+                    </div>
+                }
+
+                <Button Color="Color.Primary"
+                        Class="w-full mt-6"
+                        Clicked="HandleLogin">
+                    Đăng nhập
+                </Button>
+            </Validations>
+        </CardBody>
+    </Card>
+</section> *@
+
+@using System.ComponentModel.DataAnnotations
+
+<section class="min-h-screen flex items-center justify-center">
+    <Card class="w-full max-w-md bg-gray-800 rounded-2xl shadow-xl p-6">
+        <CardHeader class="text-center mb-4">
+            <h1 class="text-2xl font-bold text-white">Đăng nhập</h1>
+            <p class="text-gray-400 text-sm">Vui lòng nhập thông tin tài khoản</p>
+        </CardHeader>
+
+        <CardBody>
+            <EditForm Model="@model" OnValidSubmit="HandleLogin" FormName="loginForm">
+                <DataAnnotationsValidator />
+             
+
+                <!-- Username -->
+                <div class="mb-4">
+                    <label class="block text-gray-300 mb-1">Username</label>
+                    <InputText @bind-Value="model.Username"
+                               class="w-full rounded-lg p-2 bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-indigo-500"
+                               placeholder="Nhập username" />
+                    <ValidationMessage For="@(() => model.Username)"
+                                       class="text-red-400 text-sm mt-1" />
+                </div>
+
+                <!-- Password -->
+                <div class="mb-4">
+                    <label class="block text-gray-300 mb-1">Password</label>
+                    <InputText @bind-Value="model.Password"
+                               type="password"
+                               class="w-full rounded-lg p-2 bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-indigo-500"
+                               placeholder="Nhập mật khẩu" />
+                    <ValidationMessage For="@(() => model.Password)"
+                                       class="text-red-400 text-sm mt-1" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="@cssMessage mb-3">
+                        @errorMessage
+                    </div>
+                }
+
+                <button type="submit"
+                        class="w-full mt-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition">
+                    Đăng nhập
+                </button>
+            </EditForm>
+        </CardBody>
+    </Card>
+</section>
+
+@* <p>Token: @_token</p> *@
+@code{
+    // private Validations? validations;
+
+    [SupplyParameterFromForm(FormName ="loginForm")]  
+    public UserLoginDto model { set; get; } = new();
+    private string? errorMessage;
+    private string? cssMessage;
+    // private string? _token="null";
+
+
+    private async Task HandleLogin()
+    {
+        errorMessage = null;
+
+        // if (validations is not null && !await validations.ValidateAll())
+        //     return;
+
+        var loginResult = await _authService.SignInAsync(model);
+        if (!loginResult)
+        {
+            cssMessage = "mt-4 p-3 bg-red-500/20 text-red-400 rounded-lg text-sm";
+            errorMessage = "Đăng nhập thất bại";
+            return;
+        }
+        // TODO: Lưu token (localStorage / auth state)
+        cssMessage = "mt-4 p-3 bg-green-500/20 text-green-400 rounded-lg text-sm";
+        errorMessage = "Đăng nhập thành công";
+        Nav.NavigateTo("/account");
+            // _token = response.Token;
+    }
+}

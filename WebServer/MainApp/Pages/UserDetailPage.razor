@@ -1,0 +1,142 @@
+﻿@page "/users/{UserId:int}"
+@inject UserService _userService
+<PageTitle>User Detail</PageTitle>
+
+<div class="p-4 space-y-6">
+
+    <!-- Header -->
+    <div class="bg-white rounded-2xl shadow p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-semibold">@Model.UserName</h1>
+            <p class="text-gray-500">@Model.Position</p>
+        </div>
+        <NavLink href="/users"
+                 class="inline-flex items-center px-4 py-2 rounded-lg
+                bg-gray-200 hover:bg-gray-300 text-gray-800">
+            <Icon Name="IconName.Backward" class="mr-2" />
+            Back
+        </NavLink>
+
+    </div>
+
+    <!-- Basic Info -->
+    <Card Shadow="Shadow.Default" class="rounded-2xl">
+        <CardHeader TextColor="TextColor.White" class="font-semibold">Basic Information</CardHeader>
+        <CardBody class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field>
+                <Label>User Name</Label>
+                <TextEdit Text="@Model.UserName" Disabled />
+            </Field>
+            <Field>
+                <Label>Full Name</Label>
+                <TextEdit @bind-Text="Model.FullName" Disabled />
+            </Field>
+            <Field>
+                <Label>Email</Label>
+                <TextEdit @bind-Text="Model.Email" Disabled />
+            </Field>
+            <Field>
+                <Label>Position</Label>
+                <TextEdit @bind-Text="Model.Position" Disabled />
+            </Field>
+        </CardBody>
+    </Card>
+
+    <!-- Roles -->
+    <Card Shadow="Shadow.Default" class="rounded-2xl">
+        <CardHeader TextColor="TextColor.White" class="font-semibold">Roles</CardHeader>
+        <CardBody class="flex flex-wrap gap-2">
+            @if (Model.Roles != null)
+            {
+                foreach (var r in Model.Roles)
+                {
+                    <span class="px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-sm">
+                        @r.Name
+                    </span>
+                }
+            }
+            else
+            {
+                <span class="text-gray-400">No roles assigned</span>
+            }
+        </CardBody>
+    </Card>
+
+    <!-- Projects -->
+    <Card Shadow="Shadow.Default" class="rounded-2xl">
+        <CardHeader TextColor="TextColor.White" class="font-semibold">Projects</CardHeader>
+        <CardBody>
+            @if (Model.Projects == null || !Model.Projects.Any())
+            {
+                <div class="text-gray-400">No projects</div>
+            }
+            else
+            {
+                <Table Responsive Hoverable>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHeaderCell>Name</TableHeaderCell>
+                            <TableHeaderCell>Description</TableHeaderCell>
+                            <TableHeaderCell>Leader</TableHeaderCell>
+                            <TableHeaderCell>End Date</TableHeaderCell>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        @foreach (var p in Model.Projects)
+                        {
+                            <TableRow>
+                                <TableRowCell>@p.Name</TableRowCell>
+                                <TableRowCell>@p.Description</TableRowCell>
+                                <TableRowCell>@p.LeaderName</TableRowCell>
+                                <TableRowCell>@(p.EndDate?.ToString("yyyy-MM-dd"))</TableRowCell>
+                            </TableRow>
+                        }
+                    </TableBody>
+                </Table>
+            }
+        </CardBody>
+    </Card>
+
+</div>
+
+@code {
+    [Parameter] public int UserId { get; set; }
+
+    private UserDetailDto Model = new();
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Mock data – replace with API call
+        // Model = new UserDetailDto
+        // {
+        //     UserName = "QA",
+        //     FullName = "Quốc Anh",
+        //     Email = "qa@email.com",
+        //     Position = "Project Member",
+        //     Roles = new()
+        //     {
+        //         new RoleDto { Id = 1, Name = "User" },
+        //         new RoleDto { Id = 2, Name = "Leader" }
+        //     },
+        //     Projects = new()
+        //     {
+        //         new ProjectSmallDetailDto
+        //         {
+        //             Name = "AI Project",
+        //             Description = "Internal AI System",
+        //             LeaderName = "Leader1",
+        //             EndDate = DateOnly.FromDateTime(DateTime.Now.AddMonths(3))
+        //         }
+        //     }
+        // };
+        var res = await _userService.GetUserDetailAysnc(UserId);
+        Model = res ?? new UserDetailDto();
+    }
+
+
+
+
+
+    
+}

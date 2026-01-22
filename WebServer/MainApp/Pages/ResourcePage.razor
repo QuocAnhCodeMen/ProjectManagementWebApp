@@ -1,0 +1,151 @@
+﻿@page "/resources"
+@inject ResourceService _resourceService
+@inject IHttpClientFactory _httpClientFactory
+@inject UserService _userService
+@rendermode InteractiveServer
+@attribute [Authorize]
+@attribute [StreamRendering]
+
+<PageTitle>Resources Page</PageTitle>
+<!-- Header -->
+<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between
+            bg-white rounded-xl border border-gray-200
+            px-5 py-4 mb-6 shadow-sm">
+
+    <!-- Title -->
+    <div class="flex items-center gap-2">
+        <span class="text-2xl">📁</span>
+        <h1 class="text-lg sm:text-xl font-semibold text-gray-800">
+            Resources Page
+        </h1>
+    </div>
+</div>
+<!-- Loading -->
+@if (isLoading)
+{
+    <LoadingComponent Message="Đang tải dữ liệu..." />
+}
+<!-- For Destop -->
+<div class="hidden md:block">
+    <Table Striped Hoverable Responsive
+           Class=" bg-white dark:bg-gray-900 rounded-xl shadow">
+
+        <TableHeader>
+            <TableRow>
+                <TableHeaderCell>Id</TableHeaderCell>
+                <TableHeaderCell>Tên file</TableHeaderCell>
+                <TableHeaderCell>Loại file</TableHeaderCell>
+                <TableHeaderCell>Người upload</TableHeaderCell>
+                <TableHeaderCell class="text-center">Hành động</TableHeaderCell>
+            </TableRow>
+        </TableHeader>
+
+        <TableBody>
+            @foreach (var r in resources)
+            {
+                <TableRow class="align-middle">
+                    <TableRowCell>@r.Id</TableRowCell>
+
+                    <TableRowCell class="font-medium">
+                        @r.FileName
+                    </TableRowCell>
+
+                    <TableRowCell>
+                        <span class="px-2 py-1 text-xs rounded
+                                                bg-gray-100 dark:bg-gray-800">
+                            @r.FileType
+                        </span>
+                    </TableRowCell>
+
+                    <TableRowCell>
+                        @GetUserName(Convert.ToInt32(r.UploadedBy))
+                    </TableRowCell>
+
+                    <TableRowCell class="text-center">
+                        <a href="@link?ResouceId=@r.Id"
+                           class="
+                                                     inline-flex items-center justify-center gap-2
+                                                     px-4 py-2
+                                                     bg-blue-600 hover:bg-blue-700
+                                                     text-white font-medium
+                                                     rounded-lg
+                                                     transition"
+                           target="_blank">
+
+                            <Icon Name="IconName.Download" />
+                            Download
+                        </a>
+                    </TableRowCell>
+                </TableRow>
+            }
+        </TableBody>
+    </Table>
+</div>
+<!-- For Mobie -->
+<div class="md:hidden space-y-4">
+    @foreach (var r in resources)
+    {
+        <div class="bg-white rounded-xl shadow p-4">
+            <div class="font-semibold text-gray-800">
+                📄 @r.FileName
+            </div>
+
+            <div class="text-sm text-gray-500 mt-1">
+                Loại: @r.FileType
+            </div>
+
+            <div class="text-sm text-gray-500">
+                Upload bởi: @GetUserName(Convert.ToInt32(r.UploadedBy))
+            </div>
+
+            <a href="@link?ResouceId=@r.Id"
+               class="mt-3 inline-flex items-center gap-2
+                          px-4 py-2 bg-blue-600 text-white rounded-lg"
+               target="_blank">
+                <Icon Name="IconName.Download" />
+                Download
+            </a>
+        </div>
+    }
+</div>
+
+
+
+
+@code{
+    private bool isLoading { set; get; }
+    private List<ResourceDetailDto> resources = new();
+    private List<UserListDto> users = new();
+    private string? link { set; get; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        await LoadResourceDataAsync();
+        await LoadUsersAsync();
+        var _httpClient = _httpClientFactory
+                .CreateClient("ProjectManage");
+        link = _httpClient.BaseAddress?.ToString() + "api/Resource/DownLoad";
+        isLoading = false;
+    }
+    async Task LoadResourceDataAsync()
+    {
+        var res = await _resourceService.GetAllResouceAsync();
+
+        if(res is not null)
+        {
+            resources = res;
+        }
+    }
+    async Task LoadUsersAsync()
+    {
+        var res = await _userService.GetAllUsers();
+        if(res is not null){users = res;}
+    }
+    string? GetUserName(int userId)
+    {
+        var userName = users.Find(user => user.Id == userId)?.UserName;
+        return userName;
+    }
+}
+

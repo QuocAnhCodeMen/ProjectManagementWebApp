@@ -1,0 +1,142 @@
+﻿@page "/users/{UserId:int}/roles"
+@using System.Net.Http.Json
+@inject RoleService _roleService
+@inject IMessageService _messageService
+@rendermode InteractiveServer
+<PageTitle>User Role Editor</PageTitle>
+@attribute [StreamRendering]
+@* @attribute [Authorize(Roles ="Admin")] *@
+<MessageProvider/>
+
+
+<div class="p-4 max-w-5xl mx-auto">
+    <Card Shadow="Shadow.Default" Class="rounded-2xl">
+        <CardHeader class="text-xl font-semibold text-white">Quản lý Role cho User @UserId</CardHeader>
+        <CardBody>
+            @if (isLoading)
+            {
+               <LoadingComponent Message="Tải dữ liệu Role của User"/>
+            }
+            else
+            {
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- All Roles -->
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3">Danh sách Role</h3>
+                        <div class="flex flex-col gap-2">
+                            @foreach (var role in allRoles)
+                            {
+                                <div class="flex items-center justify-between p-3 border rounded-xl">
+                                    <span class="font-medium">@role.Name</span>
+                                    <Button Color="Color.Success" Size="Size.Small"
+                                            Disabled="@userRoles.Any(r => r.Id == role.Id)"
+                                            Clicked="() => AddRole(role.Id)">
+                                        Thêm
+                                    </Button>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- User Roles -->
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3">Role của User</h3>
+                        <div class="flex flex-col gap-2">
+                            @if (!userRoles.Any())
+                            {
+                                <div class="text-gray-500 italic">User chưa có role nào</div>
+                            }
+                            else
+                            {
+                                @foreach (var role in userRoles)
+                                {
+                                    <div class="flex items-center justify-between p-3 border rounded-xl bg-gray-50">
+                                        <span class="font-medium">@role.Name</span>
+                                        <Button Color="Color.Danger" Size="Size.Small"
+                                                Clicked="() => RemoveRole(role.Id)">
+                                            Gỡ
+                                        </Button>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </CardBody>
+    </Card>
+</div>
+
+@code {
+    [Parameter] public int UserId { get; set; }
+
+    private bool isLoading = true;
+
+    private List<RoleDto> allRoles = new();
+    private List<RoleDto> userRoles = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+
+        // GET: all roles
+        // var allRoleRes = await Http.GetFromJsonAsync<ResponseEntity<List<RoleDto>>>("api/roles");
+
+        var allRoleRes = await _roleService.GetAllRoleAsync();
+        allRoles = allRoleRes ?? new();
+
+        // GET: user roles (API này bạn cần có sẵn)
+        // var userRoleRes = await Http.GetFromJsonAsync<ResponseEntity<List<RoleDto>>>(
+        //     $"api/users/{UserId}/roles");
+        var userRoleRes = await _roleService.GetAllRoleFromUserAsync(UserId);
+        userRoles = userRoleRes ?? new();
+
+        isLoading = false;
+    }
+
+    private async Task AddRole(int roleId)
+    {
+        // var res = await Http.PostAsync($"api/roles/{UserId}/roles/{roleId}", null);
+        // if (res.IsSuccessStatusCode)
+        // {
+        //     await LoadData();
+        // }
+        var res = await _roleService.AddRoleToUser(UserId, roleId);
+        if (res)
+        {
+            await _messageService.Success("Add Role Success!!!");
+            await LoadData();
+            
+        }
+        else
+        {
+            await _messageService.Error("Add Role Fail!!!");
+        }
+    }
+
+    private async Task RemoveRole(int roleId)
+    {
+        // var res = await Http.DeleteAsync($"api/roles/{UserId}/roles/{roleId}");
+        // if (res.IsSuccessStatusCode)
+        // {
+        //     await LoadData();
+        // }
+        var res = await _roleService.RemoveRoleToUser(UserId, roleId);
+        if (res)
+        {
+            await _messageService.Success("Remove Role Success!!!");
+            await LoadData();
+         
+        }
+        else
+        {
+            await _messageService.Error("Remove Role Fail!!!");
+        }
+    }
+
+}

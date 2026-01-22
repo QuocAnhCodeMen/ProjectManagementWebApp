@@ -1,0 +1,241 @@
+﻿@page "/users"
+@rendermode InteractiveServer
+@inject UserService UserService
+@inject NavigationManager _nav
+@attribute [StreamRendering]
+@if (isLoading)
+{
+    <LoadingComponent Message="Tải dữ liệu người dùng "/>
+}
+
+<PageTitle>User Managamnet Page</PageTitle>
+<div class="p-4 md:p-6">
+    <AuthorizeView Roles="Admin">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+            <h1 class="text-2xl font-semibold text-gray-800">👤 User Management</h1>
+            <Button Color="Color.Primary" Clicked="ShowCreateModal">+ Create User</Button>
+        </div>
+    </AuthorizeView>
+
+
+    <!-- User Destop Table -->
+    <div class="hidden md:block overflow-x-auto rounded-lg shadow">
+        <table class="min-w-full bg-white">
+            <thead class="bg-gray-100">
+                <tr>
+                    <th class="px-4 py-2 text-left text-sm font-semibold">UserName</th>
+                    <th class="px-4 py-2 text-left text-sm font-semibold">Email</th>
+                    <th class="px-4 py-2 text-center text-sm font-semibold">Active</th>
+                    <th class="px-4 py-2 text-center text-sm font-semibold">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (users == null)
+                {
+                    <tr><td colspan="5" class="text-center p-4">Loading...</td></tr>
+                }
+                else if (!users.Any())
+                {
+                    <tr><td colspan="5" class="text-center p-4">No users</td></tr>
+                }
+                else
+                {
+                    @foreach (var u in users)
+                    {
+                        <tr class="border-t">
+                            <td class="px-4 py-2">@u.UserName</td>
+                            <td class="px-4 py-2">@u.Email</td>
+                            <td class="px-4 py-2 text-center">
+                                @if (u.IsActive == true)
+                                {
+                                    <span class="text-green-600 font-semibold">Yes</span>
+                                }
+                                else
+                                {
+                                    <span class="text-gray-400">No</span>
+                                }
+                            </td>
+                            <td class="px-4 py-2 text-center space-x-2">
+                                <Button Size="Size.Small" Color="Color.Info" Clicked="() => MoveToUserDetail(u.Id)" >
+                                    <Icon Name="IconName.InfoCircle"/>
+                                </Button>
+                                @* <Button Size="Size.Small" Color="Color.Warning" Clicked="() => EditUser(u)"><Icon Name="IconName.Edit" /></Button> *@
+                                <AuthorizeView Roles="Admin">
+                                    <Button Size="Size.Small" Color="Color.Warning" Clicked="() => MoveToUserEditRolePage(u.Id)"><Icon Name="IconName.Edit" /></Button>
+                                    <Button Size="Size.Small" Color="Color.Danger" Clicked="() => DeleteUser(u.Id)"><Icon Name="IconName.Delete" /></Button>
+                                </AuthorizeView>
+                               
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <!-- User Mobie  -->
+    <div class="space-y-3 md:hidden">
+        @foreach (var u in users?? new List<UserListDto>())
+        {
+            <div class="bg-white rounded-xl shadow border p-4">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <div class="font-semibold text-gray-900">
+                            @u.UserName
+                        </div>
+                        <div class="text-sm text-gray-500">
+                            @u.Email
+                        </div>
+                    </div>
+
+                    <span class="text-xs px-2 py-1 rounded-full
+                        @(u.IsActive == true
+                                                  ? "bg-green-100 text-green-700"
+                                                  : "bg-gray-200 text-gray-600")">
+                        @(u.IsActive == true ? "Active" : "Inactive")
+                    </span>
+                </div>
+
+                <div class="flex justify-end gap-2 mt-4">
+                    <Button Size="Size.Small" Color="Color.Primary" 
+                    Clicked="()=>MoveToUserDetail(u.Id)">
+                        
+                        <Icon Name="IconName.InfoCircle" />
+                    </Button>
+
+                    <AuthorizeView Roles="Admin">
+                        <Button Size="Size.Small" Color="Color.Warning"
+                                Clicked="()=>MoveToUserEditRolePage(u.Id)">
+                            <Icon Name="IconName.Edit" />
+                        </Button>
+                        <Button Size="Size.Small" Color="Color.Danger"
+                                Clicked="() => DeleteUser(u.Id)">
+                            <Icon Name="IconName.Delete" />
+                        </Button>
+
+                    </AuthorizeView>
+            
+                </div>
+            </div>
+        }
+    </div>
+
+
+</div>
+
+<!-- Create / Edit Modal -->
+<Modal @bind-Visible="isModalOpen">
+    <ModalContent>
+        <ModalHeader>
+            <ModalTitle>@*@(isEdit ? "Edit User" : "Create User")*@Create User </ModalTitle>
+            <CloseButton Clicked="CloseModal" />
+        </ModalHeader>
+        <ModalBody>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <TextEdit @bind-Text="form.UserName" Placeholder="UserName" />
+                <TextEdit @bind-Text="form.FullName" Placeholder="Full Name" />
+                <TextEdit @bind-Text="form.Email" Placeholder="Email" />
+                <TextEdit @bind-Text="form.Position" Placeholder="Position" />
+                @* @if (!isEdit)
+                {
+                    <Check @bind-Checked="form.IsActive">Active</Check>
+                } *@
+            </div>
+        </ModalBody>
+        <ModalFooter>
+            <Button Color="Color.Secondary" Clicked="CloseModal">Cancel</Button>
+            <Button Color="Color.Primary" Clicked="SaveUser">Save</Button>
+        </ModalFooter>
+    </ModalContent>
+</Modal>
+
+@code {
+    private List<UserListDto>? users;
+    private bool isModalOpen;
+    // private bool isEdit;
+    // private int editUserId;
+    private bool isLoading { set; get; }
+    private UserCreateDto form = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        await LoadUsers();
+        isLoading = false;
+    }
+
+    private async Task LoadUsers()
+    {
+        users = await UserService.GetAllUsers();
+    }
+
+    private void ShowCreateModal()
+    {
+        // isEdit = false;
+        form = new UserCreateDto();
+        isModalOpen = true;
+    }
+
+    // private void EditUser(UserListDto u)
+    // {
+    //     Console.WriteLine("Id" + u.Id);
+    //     isEdit = true;
+    //     editUserId = u.Id;
+    //     form = new UserCreateDto
+    //     {
+    //         UserName = u.UserName,
+    //         Email = u.Email,
+    //         IsActive = u.IsActive
+    //     };
+    //     isModalOpen = true;
+    // }
+
+    private async Task SaveUser()
+    {
+        bool ok;
+        // if (isEdit)
+        // {
+        //     var update = new UserUpdateDto
+        //     {
+        //         UserName = form.UserName,
+        //         FullName = form.FullName,
+        //         Email = form.Email,
+        //         Position = form.Position,
+        //         UpdatePassword = "123"
+        //     };
+        //     Console.WriteLine("editID {0}, updateName {1}", editUserId,update.UserName);
+        //     ok = await UserService.EditUserAsync(editUserId, update);
+        //     Console.WriteLine("Ok: "+ok);
+        // }
+        // else
+        // {
+        //     ok = await UserService.CreateUserAsync(form);
+        // }
+        ok = await UserService.CreateUserAsync(form);
+        if (ok)
+        {
+            isModalOpen = false;
+            await LoadUsers();
+        }
+    }
+
+    private async Task DeleteUser(int id)
+    {
+        if (await UserService.DeleteUserAsync(id))
+        {
+            await LoadUsers();
+        }
+    }
+
+    private void CloseModal()
+    {
+        isModalOpen = false;
+    }
+    void MoveToUserDetail(int userId)
+    {
+        _nav.NavigateTo($"users/{userId}");
+    }
+    void MoveToUserEditRolePage(int userId)
+    {
+        _nav.NavigateTo($"users/{userId}/roles");
+    }
+}

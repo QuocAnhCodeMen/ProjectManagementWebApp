@@ -1,0 +1,66 @@
+﻿@inject HttpClient Http
+@inject INotificationService Notification
+@inject ResourceService _resouceService
+@rendermode InteractiveServer
+<div class="p-4 border rounded-lg bg-white dark:bg-gray-800 space-y-4">
+
+    <!-- File Picker -->
+    <FilePicker Changed="OnFileChanged" 
+                Class="w-full" />
+
+    <!-- Upload Button -->
+    <Button Color="Color.Primary"
+            Clicked="UploadFile"
+            Disabled="@(_file == null)"
+            Class="w-full flex justify-center items-center gap-2">
+        <Icon Name="IconName.FileUpload" />
+        Upload File
+    </Button>
+</div>
+@code {
+    private IFileEntry? _file;
+
+    [Parameter] public int ProjectId { get; set; }
+    [Parameter] public int UploadedBy { get; set; }
+    [Parameter] public  EventCallback loadResourceEvent { set; get; }
+
+    private async Task OnFileChanged(FileChangedEventArgs e)
+    {
+        _file = e.Files.FirstOrDefault();
+        Console.WriteLine(_file?.Name);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task UploadFile()
+    {
+        if (_file is null)
+        {
+            await Notification.Warning("Vui lòng chọn file");
+            return;
+        }
+        Console.WriteLine("UploadFile");
+
+        var content = new MultipartFormDataContent();
+
+        // File
+        var stream = _file.OpenReadStream(long.MaxValue);
+        content.Add(new StreamContent(stream), "fileUpload", _file.Name);
+
+        // Other fields
+        content.Add(new StringContent(ProjectId.ToString()), "ProjectId");
+        content.Add(new StringContent(UploadedBy.ToString()), "UploadedBy");
+        Console.WriteLine("Tao Content");
+        var response = await _resouceService.UploadAsync(content);
+        Console.WriteLine("Goi Service");
+        if (response == "fail")
+        {
+            await Notification.Error("Upload thất bại ❌");
+        }
+        else
+        {
+            await Notification.Success("Upload thành công 🎉 ");
+            await loadResourceEvent.InvokeAsync();
+        }
+    }
+}
+

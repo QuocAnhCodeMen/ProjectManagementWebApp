@@ -1,0 +1,79 @@
+﻿@page "/projects/delete/{Id:int}"
+<MessageProvider />
+@rendermode InteractiveServer
+@inject ProjectService ProjectService
+@inject NavigationManager Nav
+<h3>DeleteComponent</h3>
+
+<Button Color="Color.Danger" Clicked="@ShowModal">Delete</Button>
+
+<Modal @ref="modalRef">
+    <ModalContent Centered>
+        <ModalHeader>
+            <ModalTitle><span class="text-red-600">Project Delete</span></ModalTitle>
+            <CloseButton />
+        </ModalHeader>
+        <ModalBody>
+            Are you Sure???
+        </ModalBody>
+        <ModalFooter>
+            <Button Color="Color.Secondary" Clicked="@HideModalCancel">Close</Button>
+            <Button Color="Color.Danger" Clicked="()=>HideModalDelete(Id)">Delete</Button>
+        </ModalFooter>
+    </ModalContent>
+</Modal>
+
+
+@code {
+    [Parameter]
+    public int Id { set; get; }
+
+    [Inject] IMessageService MessageService { get; set; }
+
+    private Modal modalRef;
+
+    private Task ShowModal()
+    {
+        return modalRef.Show();
+    }
+
+    private Task HideModalCancel()
+    {
+        return modalRef.Hide();
+    }
+    private async Task HideModalDelete(int id)
+    {
+        await HandleDelete(id);
+        await  modalRef.Hide();
+    }
+
+    public async Task HandleDelete(int Id)
+    {
+
+        try
+        {
+            // Gọi API cập nhật
+            var res = await ProjectService.DeleteProject(Id);
+            if (res == "Success")
+            {
+
+                await MessageService.Success("🎉 Project delete successfully!", "Success");
+
+                // Đợi 1 chút để user thấy thông báo rồi chuyển trang
+                await Task.Delay(1500);
+                Nav.NavigateTo("/projects");
+               
+            }
+           
+
+
+        }
+        catch (Exception ex)
+        {
+            await MessageService.Error("Error delete project: " + ex.Message);
+           
+        }
+
+    }
+
+}
